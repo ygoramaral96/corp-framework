@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>corp_screen_test</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;background:#05080a;color:#7dffb0;font:24px/1.4 Consolas,"Courier New",monospace}
+  body{box-sizing:border-box;padding:28px 40px;overflow:hidden}
+  h1{margin:0 0 16px;font-size:30px;color:#ffe45e;letter-spacing:2px}
+  .row{margin:8px 0}
+  .k{color:#5aa88a;display:inline-block;width:260px}
+  .ok{color:#7dffb0}.bad{color:#ff6b6b}
+  input{font:inherit;width:520px;background:#0b1418;color:#7dffb0;border:2px solid #2a6;padding:8px 12px;outline:none}
+  input:focus{border-color:#ffe45e}
+  button{font:inherit;background:#12331f;color:#7dffb0;border:2px solid #2a6;padding:8px 22px;cursor:pointer}
+  button:hover{background:#1c5a35}
+  #log{margin-top:14px;color:#8aa;font-size:18px;height:150px;overflow:hidden;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>CORP SCREEN TEST</h1>
+<div class="row"><span class="k">window.Open77 bridge</span><span id="bridge" class="bad">checking</span></div>
+<div class="row"><span class="k">ready</span><span id="ready">-</span></div>
+<div class="row"><span class="k">load time</span><span id="loaded"></span></div>
+<div class="row"><span class="k">clock</span><span id="clock"></span></div>
+<div class="row"><span class="k">input</span><input id="txt" type="text" maxlength="100" autocomplete="off" placeholder="type here"> <button id="send">Send</button> <button id="who">whoami</button></div>
+<div class="row"><span class="k">last pong</span><span id="pong">-</span></div>
+<div class="row"><span class="k">counter</span><span id="count">-</span></div>
+<div class="row"><span class="k">whoami</span><span id="whoami">-</span></div>
+<div id="log"></div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var B = (typeof window.Open77 !== "undefined") ? window.Open77 : null;
+  function log(s) { var l = $("log"); l.textContent = (new Date().toLocaleTimeString() + " " + s + "\n" + l.textContent).slice(0, 1200); }
+  function set(id, text, cls) { var e = $(id); e.textContent = text; if (cls) e.className = cls; }
+
+  $("loaded").textContent = new Date().toLocaleTimeString();
+  setInterval(function () { $("clock").textContent = new Date().toLocaleTimeString(); }, 1000);
+  $("clock").textContent = new Date().toLocaleTimeString();
+
+  if (!B) {
+    set("bridge", "no bridge (regular browser)", "bad");
+    set("ready", "n/a", "bad");
+  } else {
+    set("bridge", "window.Open77 present", "ok");
+    B.on("pong", function (p) {
+      p = p || {};
+      set("pong", '"' + p.text + '" t=' + p.t);
+      set("count", String(p.count));
+      log("pong #" + p.count);
+    });
+    B.on("hello", function (p) { log("hello from Lua fps=" + (p && p.fps)); });
+    try {
+      var r = B.ready();
+      if (r && typeof r.then === "function") {
+        r.then(function () { set("ready", "ok", "ok"); }, function (e) { set("ready", "failed: " + e, "bad"); });
+      } else { set("ready", "called", "ok"); }
+    } catch (e) { set("ready", "error: " + e, "bad"); }
+    // Lua listens for "ready" to know the page is alive (client log).
+    try { B.emit("ready", { t: Date.now() }); } catch (e) { log("emit ready failed: " + e); }
+  }
+
+  function send() {
+    var text = $("txt").value;
+    if (!B) { log("no bridge: nothing sent (" + text + ")"); return; }
+    B.emit("ping", { text: text });
+    log("ping sent: " + text);
+  }
+  $("send").addEventListener("click", send);
+  $("txt").addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+  $("who").addEventListener("click", function () {
+    if (!B || typeof B.invoke !== "function") { log("no invoke"); return; }
+    B.invoke("whoami", {}).then(function (r) { set("whoami", JSON.stringify(r)); log("whoami ok"); },
+                                function (e) { set("whoami", "error: " + e, "bad"); });
+  });
+})();
+</script>
+</body>
+</html>

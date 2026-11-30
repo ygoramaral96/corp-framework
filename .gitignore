@@ -1,0 +1,5 @@
+PERGUNTAS-EQUIPE.md
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
